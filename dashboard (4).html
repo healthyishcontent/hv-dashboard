@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Healthyish Ventures — Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=DM+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --bg:       #f4f7f2;
+    --surface:  #ffffff;
+    --surface2: #edf2ea;
+    --border:   #d6e4cf;
+    --dark:     #1a2e1a;
+    --dark2:    #2d4a2d;
+    --accent:   #3d6b35;
+    --lime:     #9ec44a;
+    --sage:     #8aab7a;
+    --pale:     #c8dfc0;
+    --text:     #1a2e1a;
+    --muted:    #6b8c6b;
+    --danger:   #c0392b;
+    --warn:     #d4860a;
+    --good:     #2d6a2d;
+    --font-serif: 'Playfair Display', Georgia, serif;
+    --font-sans:  'DM Sans', system-ui, sans-serif;
+    --radius: 10px;
+    --shadow: 0 1px 4px rgba(26,46,26,0.08);
+    --shadow-md: 0 4px 16px rgba(26,46,26,0.10);
+  }
+
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text); font-family:var(--font-sans); font-size:13px; line-height:1.6; min-height:100vh; }
+
+  .header { background:var(--dark); padding:24px 40px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; position:sticky; top:0; z-index:100; }
+  .header-left { display:flex; align-items:center; gap:16px; }
+  .logo-mark { width:36px; height:36px; background:var(--lime); border-radius:8px; display:flex; align-items:center; justify-content:center; font-family:var(--font-serif); font-size:18px; color:var(--dark); font-weight:600; flex-shrink:0; }
+  .header-left h1 { font-family:var(--font-serif); font-size:20px; color:#fff; font-weight:400; }
+  .header-left p  { color:var(--sage); font-size:11px; margin-top:1px; }
+  .pill { font-size:11px; padding:5px 14px; border-radius:20px; background:rgba(255,255,255,0.08); color:var(--pale); border:1px solid rgba(255,255,255,0.12); }
+  .status-dot { display:inline-block; width:6px; height:6px; background:var(--lime); border-radius:50%; margin-right:6px; animation:pulse 2.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .nav-strip { background:var(--dark2); padding:0 40px; display:flex; border-bottom:1px solid rgba(255,255,255,0.06); overflow-x:auto; position:sticky; top:73px; z-index:99; }
+  .nav-item { font-size:11px; letter-spacing:1px; text-transform:uppercase; color:var(--sage); padding:10px 18px; cursor:pointer; border-bottom:2px solid transparent; white-space:nowrap; transition:color 0.15s,border-color 0.15s; font-weight:500; text-decoration:none; }
+  .nav-item:hover { color:#fff; border-bottom-color:var(--lime); }
+
+  .main { padding:32px 40px; max-width:1440px; }
+  .section { margin-bottom:52px; scroll-margin-top:130px; }
+  .section-header { display:flex; align-items:center; gap:12px; margin-bottom:20px; }
+  .section-eyebrow { font-family:var(--font-serif); font-size:20px; color:var(--dark); font-weight:400; }
+  .section-line { flex:1; height:1px; background:var(--border); }
+  .section-tag { font-size:10px; padding:3px 10px; border-radius:20px; font-weight:500; letter-spacing:0.8px; text-transform:uppercase; }
+  .tag-rev { background:#e8f5e0; color:var(--accent); }
+  .tag-sal { background:#e0eef8; color:#2a5a8a; }
+  .tag-cli { background:#fef5e0; color:#7a5010; }
+  .tag-5ht { background:#f0e8f8; color:#5a2a8a; }
+  .tag-spo { background:#e8f8f0; color:#1a6a4a; }
+  .tag-pro { background:#e8f0e0; color:var(--accent); }
+
+  .kpi-grid { display:grid; gap:14px; }
+  .g2 { grid-template-columns:repeat(2,1fr); }
+  .g3 { grid-template-columns:repeat(3,1fr); }
+  .g4 { grid-template-columns:repeat(4,1fr); }
+  .g5 { grid-template-columns:repeat(5,1fr); }
+  @media(max-width:1200px){ .g5{grid-template-columns:repeat(3,1fr);} }
+  @media(max-width:900px) { .g4,.g5{grid-template-columns:repeat(2,1fr);} }
+  @media(max-width:680px) { .g3,.g2{grid-template-columns:1fr;} .main,.header,.nav-strip{padding-left:20px;padding-right:20px;} }
+
+  .kpi-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px 20px 18px; box-shadow:var(--shadow); position:relative; overflow:hidden; transition:box-shadow 0.2s,transform 0.2s; }
+  .kpi-card:hover { box-shadow:var(--shadow-md); transform:translateY(-1px); }
+  .kpi-card::after { content:''; position:absolute; bottom:0; left:0; right:0; height:3px; border-radius:0 0 var(--radius) var(--radius); }
+  .kpi-card.cr::after  { background:linear-gradient(90deg,var(--accent),var(--lime)); }
+  .kpi-card.cs::after  { background:linear-gradient(90deg,#2a5a8a,#5a9ad0); }
+  .kpi-card.cc::after  { background:linear-gradient(90deg,#c07820,#e0b040); }
+  .kpi-card.cp::after  { background:linear-gradient(90deg,#6a2a9a,#a060d0); }
+  .kpi-card.csp::after { background:linear-gradient(90deg,#1a6a4a,#40b080); }
+  .kpi-card.cpr::after { background:linear-gradient(90deg,var(--accent),var(--sage)); }
+
+  .kpi-label { font-size:10px; letter-spacing:1.2px; text-transform:uppercase; color:var(--muted); margin-bottom:8px; font-weight:500; }
+  .kpi-value { font-family:var(--font-serif); font-size:30px; color:var(--dark); line-height:1.1; margin-bottom:4px; }
+  .kpi-value.sm    { font-size:22px; }
+  .kpi-value.muted { color:var(--muted); }
+  .kpi-sub { font-size:11px; color:var(--muted); margin-top:2px; }
+  .kpi-sub.pos { color:var(--good); }
+  .kpi-sub.neg { color:var(--danger); }
+
+  .badge { display:inline-flex; align-items:center; gap:3px; font-size:10px; font-weight:500; padding:2px 8px; border-radius:10px; margin-top:6px; }
+  .bg  { background:#e6f4e6; color:var(--good); }
+  .bw  { background:#fef5e0; color:var(--warn); }
+  .bd  { background:#fde8e8; color:var(--danger); }
+  .bn  { background:var(--surface2); color:var(--muted); }
+
+  .chart-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:22px; box-shadow:var(--shadow); }
+  .chart-title { font-size:11px; letter-spacing:0.8px; text-transform:uppercase; color:var(--muted); margin-bottom:18px; font-weight:500; }
+  .chart-wrap  { position:relative; height:220px; }
+
+  .combo-row   { display:grid; gap:14px; grid-template-columns:1fr 1fr; margin-top:14px; }
+  .combo-row-3 { display:grid; gap:14px; grid-template-columns:1fr 1fr 1fr; margin-top:14px; }
+  @media(max-width:900px) { .combo-row,.combo-row-3{grid-template-columns:1fr;} }
+
+  .progress-wrap  { margin-top:10px; }
+  .progress-label { display:flex; justify-content:space-between; font-size:10px; color:var(--muted); margin-bottom:5px; font-weight:500; }
+  .progress-track { height:6px; background:var(--surface2); border-radius:3px; overflow:hidden; }
+  .progress-fill  { height:100%; border-radius:3px; transition:width 1.2s ease; }
+
+  .sub-title { font-size:10px; letter-spacing:1.2px; text-transform:uppercase; color:var(--muted); margin:22px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--border); font-weight:500; }
+
+  .divider-label { font-size:10px; letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin:18px 0 10px; font-weight:500; opacity:0.7; }
+
+  .info-tag { display:inline-block; font-size:10px; background:var(--surface2); border:1px solid var(--border); color:var(--muted); padding:2px 8px; border-radius:6px; margin-top:6px; }
+
+  .loading { display:flex; align-items:center; justify-content:center; min-height:300px; flex-direction:column; gap:16px; color:var(--muted); }
+  .spinner { width:28px; height:28px; border:2px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin 0.9s linear infinite; }
+  @keyframes spin { to{transform:rotate(360deg);} }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="logo-mark">H</div>
+    <div>
+      <h1>Healthyish Ventures</h1>
+      <p>Master Dashboard</p>
+    </div>
+  </div>
+  <div class="pill"><span class="status-dot"></span><span id="ts">Loading…</span></div>
+</div>
+
+<div class="nav-strip">
+  <a class="nav-item" href="#sec-revenue">Revenue</a>
+  <a class="nav-item" href="#sec-sales">Sales</a>
+  <a class="nav-item" href="#sec-clients">Clients</a>
+  <a class="nav-item" href="#sec-5ht">5HT</a>
+  <a class="nav-item" href="#sec-sponsors">Sponsors</a>
+  <a class="nav-item" href="#sec-product">Product</a>
+</div>
+
+<div class="main" id="app">
+  <div class="loading"><div class="spinner"></div><span>Pulling your data…</span></div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// GOOGLE SHEETS URLS — cache-busted on every load
+// ─────────────────────────────────────────────
+function sheetURL(gid) {
+  return `https://docs.google.com/spreadsheets/d/e/2PACX-1vRCIgdk2XD4xfTtiC8et6tAfGpfTDkv5zlD-x9zUKD4ZOs2sSrpmPYmbK6Zn7zUZZhhhkTI9z54kpYP/pub?gid=${gid}&single=true&output=csv&t=${Date.now()}`;
+}
+const URLS = {
+  revenue:  sheetURL('0'),
+  sales:    sheetURL('1132139802'),
+  clients:  sheetURL('1273290271'),
+  ht5:      sheetURL('1741463542'),
+  sponsors: sheetURL('527049600'),
+  product:  sheetURL('127436951'),
+};
+
+const POST_RATES = { 'Tier 1':1000, 'Shoutout':1000, 'Tier 2':2000, 'Deep Dive':2000 };
+
+// ─────────────────────────────────────────────
+// MOCK DATA — mirrors your sheet exactly
+// Revenue columns: month, mrr, mrr_strategy, monthly_goal,
+//                  new_client_revenue_goal, new_client_revenue_actual
+// ─────────────────────────────────────────────
+const MOCK = {
+  revenue: [
+    { month:'2026-01', mrr:197300, mrr_strategy:54460, monthly_goal:212300, new_client_revenue_goal:50000, new_client_revenue_actual:0 },
+    { month:'2026-02', mrr:175300, mrr_strategy:24500, monthly_goal:227300, new_client_revenue_goal:50000, new_client_revenue_actual:0 },
+    { month:'2026-03', mrr:193800, mrr_strategy:44500, monthly_goal:247300, new_client_revenue_goal:50000, new_client_revenue_actual:55500 },
+  ],
+  sales: [
+    { lead_name:'Dreem Health',      offering:'Editorial Engine',  stage:'Hot',         deal_value:15000, close_date:'',           percent_weight:90 },
+    { lead_name:'Headlight Health',  offering:'Editorial Engine',  stage:'Hot',         deal_value:15000, close_date:'',           percent_weight:90 },
+    { lead_name:'OrderlyMeds',       offering:'Editorial Engine',  stage:'Warm',        deal_value:15000, close_date:'',           percent_weight:50 },
+    { lead_name:'Fitt Insider',      offering:'SEO',               stage:'Warm',        deal_value:5000,  close_date:'',           percent_weight:25 },
+    { lead_name:'Mochi Health',      offering:'Editorial Engine',  stage:'Warm',        deal_value:15000, close_date:'',           percent_weight:25 },
+    { lead_name:'Atticus',           offering:'Editorial Engine',  stage:'Warm',        deal_value:15000, close_date:'',           percent_weight:25 },
+    { lead_name:'Cadence',           offering:'Editorial Engine',  stage:'Warm',        deal_value:15000, close_date:'',           percent_weight:25 },
+    { lead_name:'CrowdHealth',       offering:'Editorial Engine',  stage:'Warm',        deal_value:15000, close_date:'',           percent_weight:25 },
+    { lead_name:'Lemonaid Health',   offering:'Editorial Engine',  stage:'Warm',        deal_value:15000, close_date:'',           percent_weight:25 },
+    { lead_name:'Toku',              offering:'Editorial Engine',  stage:'Warm',        deal_value:15000, close_date:'',           percent_weight:25 },
+    { lead_name:'Circle Medicine',   offering:'Editorial Engine',  stage:'Warm',        deal_value:15000, close_date:'',           percent_weight:25 },
+    { lead_name:'Loam Science',      offering:'Editorial Engine',  stage:'Warm',        deal_value:15000, close_date:'',           percent_weight:25 },
+    { lead_name:'Age Bold',          offering:'Editorial Engine',  stage:'Cold',        deal_value:15000, close_date:'',           percent_weight:0 },
+    { lead_name:'Cofertility',       offering:'Editorial Engine',  stage:'Cold',        deal_value:15000, close_date:'',           percent_weight:0 },
+    { lead_name:'Sollis Health',     offering:'Editorial Engine',  stage:'Cold',        deal_value:15000, close_date:'',           percent_weight:0 },
+    { lead_name:'Calimable',         offering:'Editorial Engine',  stage:'Cold',        deal_value:15000, close_date:'',           percent_weight:0 },
+    { lead_name:'Quince',            offering:'Editorial Engine',  stage:'Cold',        deal_value:15000, close_date:'',           percent_weight:0 },
+    { lead_name:'BetterHelp',        offering:'Editorial Engine',  stage:'Cold',        deal_value:15000, close_date:'',           percent_weight:0 },
+    { lead_name:'Issac Health',      offering:'Editorial Engine',  stage:'Cold',        deal_value:15000, close_date:'',           percent_weight:0 },
+    { lead_name:'Issac Health',      offering:'Authority Building',stage:'Cold',        deal_value:6000,  close_date:'',           percent_weight:0 },
+    { lead_name:'Village',           offering:'Editorial Engine',  stage:'Closed Lost', deal_value:15000, close_date:'2026-02-15', percent_weight:0 },
+    { lead_name:'KORB Health',       offering:'Editorial Engine',  stage:'Cold',        deal_value:15000, close_date:'',           percent_weight:0 },
+    { lead_name:'F45 Insider',       offering:'Editorial Engine',  stage:'Cold',        deal_value:15000, close_date:'',           percent_weight:0 },
+    { lead_name:'Affeto Life',       offering:'Editorial Engine',  stage:'Cold',        deal_value:15000, close_date:'',           percent_weight:0 },
+    { lead_name:'The Wisdom Club',   offering:'Editorial Engine',  stage:'Closed Lost', deal_value:15000, close_date:'2026-02-02', percent_weight:0 },
+    { lead_name:'Cool Factor',       offering:'Editorial Engine',  stage:'Closed Lost', deal_value:15000, close_date:'2026-03-12', percent_weight:0 },
+    { lead_name:'Nlyte Health',      offering:'Editorial Engine',  stage:'Cold',        deal_value:15000, close_date:'',           percent_weight:0 },
+    { lead_name:'Village',           offering:'Authority Building',stage:'Closed Won',  deal_value:5000,  close_date:'2026-03-01', percent_weight:100 },
+    { lead_name:'Prosper',           offering:'Authority Building',stage:'Closed Won',  deal_value:5000,  close_date:'2026-03-23', percent_weight:100 },
+    { lead_name:'Phreesia',          offering:'Content',           stage:'Closed Won',  deal_value:20000, close_date:'2026-03-01', percent_weight:100 },
+  ],
+  clients: [
+    { client_name:'Oshi',             offering:'Editorial Engine',   mrr_value:17500, start_date:'2024-08-01', end_date:'' },
+    { client_name:'Truemed',          offering:'Editorial Engine',   mrr_value:24300, start_date:'2025-05-19', end_date:'' },
+    { client_name:'General Medicine', offering:'Editorial Engine',   mrr_value:15000, start_date:'2025-05-26', end_date:'2026-05-26' },
+    { client_name:'Allara',           offering:'Editorial Engine',   mrr_value:15000, start_date:'2025-07-01', end_date:'2026-07-01' },
+    { client_name:'Radial',           offering:'Editorial Engine',   mrr_value:20500, start_date:'2025-07-07', end_date:'' },
+    { client_name:'Radial',           offering:'Authority Building', mrr_value:6000,  start_date:'2025-11-17', end_date:'' },
+    { client_name:'Radial',           offering:'Newsletter',         mrr_value:5000,  start_date:'2025-12-01', end_date:'' },
+    { client_name:'Veracity',         offering:'Editorial Engine',   mrr_value:15000, start_date:'2025-07-21', end_date:'' },
+    { client_name:'Prosper',          offering:'Editorial Engine',   mrr_value:17500, start_date:'2025-07-21', end_date:'' },
+    { client_name:'BetterSleep',      offering:'Editorial Engine',   mrr_value:12500, start_date:'2025-09-01', end_date:'2026-02-28' },
+    { client_name:'Equip',            offering:'Editorial Engine',   mrr_value:15000, start_date:'2025-10-13', end_date:'' },
+    { client_name:'Boulder',          offering:'Editorial Engine',   mrr_value:15000, start_date:'2025-12-15', end_date:'' },
+    { client_name:'Phreesia',         offering:'Content',            mrr_value:20000, start_date:'2026-03-01', end_date:'' },
+    { client_name:'Village',          offering:'Authority Building', mrr_value:5000,  start_date:'2026-03-01', end_date:'' },
+    { client_name:'Prosper',          offering:'Authority Building', mrr_value:5000,  start_date:'2026-03-23', end_date:'' },
+  ],
+  ht5: [
+    { week:'2026-01-05', subscribers:88400, open_rate:65.49, ctr:1.62, net_new_subs:205 },
+    { week:'2026-01-12', subscribers:87800, open_rate:62.30, ctr:1.61, net_new_subs:177 },
+    { week:'2026-01-19', subscribers:87400, open_rate:60.05, ctr:1.12, net_new_subs:183 },
+    { week:'2026-01-26', subscribers:87100, open_rate:62.46, ctr:1.66, net_new_subs:165 },
+    { week:'2026-02-02', subscribers:86800, open_rate:62.13, ctr:1.29, net_new_subs:125 },
+    { week:'2026-02-09', subscribers:86400, open_rate:63.22, ctr:1.01, net_new_subs:167 },
+    { week:'2026-02-16', subscribers:86082, open_rate:61.36, ctr:1.26, net_new_subs:390 },
+    { week:'2026-02-23', subscribers:86131, open_rate:61.59, ctr:1.28, net_new_subs:null },
+    { week:'2026-03-02', subscribers:87424, open_rate:60.87, ctr:1.34, net_new_subs:1212 },
+    { week:'2026-03-09', subscribers:86980, open_rate:55.69, ctr:1.21, net_new_subs:352 },
+    { week:'2026-03-16', subscribers:86873, open_rate:17.17, ctr:3.26, net_new_subs:113 },
+    { week:'2026-03-23', subscribers:80208, open_rate:19.63, ctr:3.45, net_new_subs:104 },
+  ],
+  sponsors: [
+    { sponsor_name:'Timeline',           stage:'Complete',    monthly_billing:'', post_1_date:'2026-01-08', post_1_type:'Tier 2', post_2_date:'2026-01-22', post_2_type:'Tier 2', post_3_date:'2026-02-19', post_3_type:'Tier 2', post_4_date:'', post_4_type:'', post_5_date:'', post_5_type:'' },
+    { sponsor_name:'ZBiotics',           stage:'Complete',    monthly_billing:'', post_1_date:'2026-01-15', post_1_type:'Tier 2', post_2_date:'2026-02-12', post_2_type:'Tier 2', post_3_date:'2026-03-12', post_3_type:'Tier 2', post_4_date:'', post_4_type:'', post_5_date:'', post_5_type:'' },
+    { sponsor_name:'Lineage Provisions', stage:'In Progress', monthly_billing:'', post_1_date:'2026-01-29', post_1_type:'Tier 1', post_2_date:'2026-02-05', post_2_type:'Tier 1', post_3_date:'2026-03-26', post_3_type:'Tier 2', post_4_date:'2026-04-30', post_4_type:'Tier 2', post_5_date:'2026-05-07', post_5_type:'Tier 2' },
+  ],
+  product: [
+    { date:'2026-03-16', interviews_completed:10, interview_goal:30 },
+  ],
+};
+
+// ─────────────────────────────────────────────
+// HELPERS
+// ─────────────────────────────────────────────
+const $      = id => document.getElementById(id);
+const usd    = v  => '$' + Number(v).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:0});
+const pct    = v  => Number(v).toFixed(1)+'%';
+const num    = v  => Number(v).toLocaleString();
+const hasVal = v  => v!==null && v!=='' && v!==undefined && !isNaN(Number(v)) && Number(v)!==0;
+
+const todayStr = () => new Date().toISOString().slice(0,10);
+const monthStr = () => todayStr().slice(0,7);
+const yearStr  = () => todayStr().slice(0,4);
+
+function quarterMonths() {
+  const m=new Date().getMonth()+1, s=[1,4,7,10][Math.ceil(m/3)-1];
+  return [0,1,2].map(i=>`${yearStr()}-${String(s+i).padStart(2,'0')}`);
+}
+function quarterLabel() { return `Q${Math.ceil((new Date().getMonth()+1)/3)} ${yearStr()}`; }
+
+function tenureMonths(startDate) {
+  if (!startDate) return null;
+  const start=new Date(startDate), today=new Date(todayStr());
+  if (start>today) return null;
+  return Math.max(0,Math.round((today-start)/(1000*60*60*24*30.44)));
+}
+function isChurned(row) {
+  if (!row.end_date||row.end_date==='') return false;
+  return String(row.end_date)<=todayStr();
+}
+function isActive(row) {
+  if (!row.end_date||row.end_date==='') return true;
+  return String(row.end_date)>todayStr();
+}
+
+function badge(text,cls) { return `<span class="badge ${cls}">${text}</span>`; }
+
+function progressBar(val,total,color,label) {
+  const p=total?Math.min((val/total)*100,100):0;
+  const over=total&&val>total;
+  return `<div class="progress-wrap">
+    <div class="progress-label"><span>${label||'Progress'}</span><span>${over?'✓ ':''} ${pct(p)}</span></div>
+    <div class="progress-track"><div class="progress-fill" style="width:${p}%;background:${color}"></div></div>
+  </div>`;
+}
+
+async function fetchCSV(url,mock) {
+  try {
+    const res=await fetch(url,{cache:'no-store'});
+    if (!res.ok) throw new Error();
+    const text=await res.text();
+    const parsed=Papa.parse(text,{header:true,skipEmptyLines:true,dynamicTyping:true});
+    if (!parsed.data.length) throw new Error('empty');
+    return {data:parsed.data,mock:false};
+  } catch(e) { return {data:mock,mock:true}; }
+}
+
+function postRate(t) { return POST_RATES[String(t||'').trim()]||0; }
+function sponsorTotal(row)     { let t=0; for(let i=1;i<=5;i++){const tp=row[`post_${i}_type`];if(tp)t+=postRate(tp);} return t; }
+function sponsorEarned(row)    { const td=todayStr(); let e=0; for(let i=1;i<=5;i++){const d=row[`post_${i}_date`],tp=row[`post_${i}_type`];if(d&&tp&&String(d)<=td)e+=postRate(tp);} return e; }
+function sponsorCommitted(row) { const td=todayStr(); let c=0; for(let i=1;i<=5;i++){const d=row[`post_${i}_date`],tp=row[`post_${i}_type`];if(d&&tp&&String(d)>td)c+=postRate(tp);} return c; }
+function hasActivePosts(row)   { const td=todayStr(); for(let i=1;i<=5;i++){const d=row[`post_${i}_date`];if(d&&String(d)>td)return true;} return false; }
+
+function getOfferings(rows) { return [...new Set(rows.map(r=>r.offering).filter(Boolean))].sort(); }
+const MIXED=['#3d6b35','#2a5a8a','#c07820','#6a2a9a','#1a6a4a','#8a3a2a','#2a6a7a','#7a6a2a'];
+
+// ─────────────────────────────────────────────
+// REVENUE
+// ─────────────────────────────────────────────
+function renderRevenue(rows, clients) {
+  const today    = todayStr();
+  const qm       = quarterMonths();
+  const curMonth = monthStr();
+
+  // Current month row (latest available)
+  const curRow   = [...rows].reverse().find(r=>r.month<=curMonth) || rows[rows.length-1];
+
+  // MRR = content retainer revenue
+  const mrr      = hasVal(curRow.mrr) ? Number(curRow.mrr) : null;
+  // Strategy MRR
+  const strat    = hasVal(curRow.mrr_strategy) ? Number(curRow.mrr_strategy) : null;
+  // Total monthly = content + strategy
+  const totalMo  = (mrr||0) + (strat||0);
+  // Monthly goal
+  const moGoal   = hasVal(curRow.monthly_goal) ? Number(curRow.monthly_goal) : null;
+
+  // Quarterly: sum all months in current quarter
+  const qRows    = rows.filter(r=>qm.includes(r.month));
+  const qContent = qRows.reduce((s,r)=>s+(Number(r.mrr)||0),0);
+  const qStrat   = qRows.reduce((s,r)=>s+(Number(r.mrr_strategy)||0),0);
+  const qTotal   = qContent + qStrat;
+  // Quarterly goal = sum of monthly goals in quarter
+  const qGoal    = qRows.reduce((s,r)=>s+(Number(r.monthly_goal)||0),0);
+
+  // New client revenue — latest non-zero actual in quarter, or sum
+  const qNewActual = qRows.reduce((s,r)=>s+(Number(r.new_client_revenue_actual)||0),0);
+  const qNewGoal   = hasVal(curRow.new_client_revenue_goal) ? Number(curRow.new_client_revenue_goal) : null;
+
+  // MoM change on content MRR only — strategy is too lumpy for meaningful MoM comparison
+  const prevRow  = rows[rows.findIndex(r=>r.month===curRow.month)-1];
+  const prevMRR  = prevRow ? (Number(prevRow.mrr)||0) : null;
+  const momDelta = prevMRR!==null && mrr!==null ? mrr - prevMRR : null;
+  const momPct   = prevMRR ? ((momDelta/prevMRR)*100).toFixed(1) : null;
+
+  // ARR = (content MRR + strategy) × 12 — full annualized run rate
+  const arr      = totalMo ? totalMo*12 : null;
+
+  // ARPC by offering (live clients)
+  const live     = clients.filter(r=>isActive(r)&&r.start_date&&new Date(r.start_date)<=new Date(today));
+  const offerings= getOfferings(live);
+  const arpcRows = offerings.map(o=>{
+    const oc=live.filter(c=>c.offering===o);
+    const oMRR=oc.reduce((s,c)=>s+(Number(c.mrr_value)||0),0);
+    const unique=new Set(oc.map(c=>c.client_name)).size;
+    return `<div style="margin-top:5px;font-size:11px;color:var(--muted)">${usd(unique?Math.round(oMRR/unique):0)} <span style="opacity:0.7">${o}</span></div>`;
+  }).join('');
+
+  return `<div class="section" id="sec-revenue">
+    <div class="section-header"><span class="section-eyebrow">Revenue</span><div class="section-line"></div><span class="section-tag tag-rev">Revenue</span></div>
+
+    <div class="kpi-grid g5">
+      <div class="kpi-card cr">
+        <div class="kpi-label">Content MRR</div>
+        ${mrr!==null?`<div class="kpi-value">${usd(mrr)}</div><div class="kpi-sub">Retainer clients</div>`:`<div class="kpi-value muted">—</div><div class="kpi-sub">Pending entry</div>`}
+      </div>
+      <div class="kpi-card cr">
+        <div class="kpi-label">Strategy Revenue</div>
+        ${strat!==null?`<div class="kpi-value">${usd(strat)}</div><div class="kpi-sub">This month</div>`:`<div class="kpi-value muted">—</div>`}
+      </div>
+      <div class="kpi-card cr">
+        <div class="kpi-label">Total Monthly Revenue</div>
+        <div class="kpi-value sm">${usd(totalMo)}</div>
+        ${moGoal?`<div class="kpi-sub">of ${usd(moGoal)} goal</div>${progressBar(totalMo,moGoal,totalMo>=moGoal?'var(--accent)':'var(--warn)')}`:'' }
+        ${momDelta!==null?`<div class="kpi-sub ${momDelta>=0?'pos':'neg'}" style="margin-top:6px">${momDelta>=0?'↑':'↓'} ${usd(Math.abs(momDelta))} MoM content retainers (${momPct}%)</div>`:''}
+      </div>
+      <div class="kpi-card cr">
+        <div class="kpi-label">ARR (Content + Strategy)</div>
+        ${arr?`<div class="kpi-value sm">${usd(arr)}</div><div class="kpi-sub">Total monthly run rate × 12</div>`:`<div class="kpi-value muted">—</div>`}
+      </div>
+      <div class="kpi-card cr">
+        <div class="kpi-label">ARPC / Unique Client</div>
+        ${arpcRows||'<div class="kpi-value muted">—</div>'}
+      </div>
+    </div>
+
+    <div class="sub-title">Quarterly Performance — ${quarterLabel()}</div>
+    <div class="kpi-grid g3">
+      <div class="kpi-card cr">
+        <div class="kpi-label">Total Revenue This Quarter</div>
+        <div class="kpi-value sm">${usd(qTotal)}</div>
+        <div class="kpi-sub">${usd(qContent)} content · ${usd(qStrat)} strategy</div>
+        ${qGoal?progressBar(qTotal,qGoal,qTotal>=qGoal?'var(--accent)':'var(--warn)','vs quarterly goal'):''}
+        ${qGoal?`<div class="kpi-sub" style="margin-top:6px">${usd(qGoal)} goal · ${usd(Math.max(0,qGoal-qTotal))} remaining</div>`:''}
+      </div>
+      <div class="kpi-card cr">
+        <div class="kpi-label">New Client Revenue — ${quarterLabel()}</div>
+        <div class="kpi-value sm">${usd(qNewActual)}</div>
+        <div class="kpi-sub">of ${qNewGoal?usd(qNewGoal):'?'} goal</div>
+        ${qNewGoal?progressBar(qNewActual,qNewGoal,qNewActual>=qNewGoal?'var(--accent)':'var(--warn)','vs new client goal'):''}
+        ${qNewGoal&&qNewActual>0?badge(qNewActual>=qNewGoal?'✓ Goal hit':''+pct((qNewActual/qNewGoal)*100)+' of goal',qNewActual>=qNewGoal?'bg':'bw'):''}
+      </div>
+      <div class="kpi-card cr">
+        <div class="kpi-label">Monthly Goal Tracker</div>
+        ${qRows.map(r=>{
+          const t=(Number(r.mrr)||0)+(Number(r.mrr_strategy)||0);
+          const g=Number(r.monthly_goal)||0;
+          const hit=g&&t>=g;
+          const p=g?Math.min(Math.round((t/g)*100),100):0;
+          return `<div style="margin-bottom:10px">
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:4px">
+              <span>${r.month}</span>
+              <span style="color:${hit?'var(--good)':'var(--warn)'}">${usd(t)} ${g?'/ '+usd(g):''} ${hit?'✓':''}</span>
+            </div>
+            ${g?`<div class="progress-track"><div class="progress-fill" style="width:${p}%;background:${hit?'var(--accent)':'var(--warn)'}"></div></div>`:''}
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+
+    <div class="combo-row">
+      <div class="chart-card"><div class="chart-title">Monthly revenue — Content vs Strategy</div><div class="chart-wrap"><canvas id="ch-mrr"></canvas></div></div>
+      <div class="chart-card"><div class="chart-title">Monthly revenue vs goal</div><div class="chart-wrap"><canvas id="ch-goal"></canvas></div></div>
+    </div>
+  </div>`;
+}
+
+// ─────────────────────────────────────────────
+// SALES
+// ─────────────────────────────────────────────
+function renderSales(rows) {
+  const month=monthStr(), year=yearStr(), qm=quarterMonths();
+  const pipeline=rows.filter(r=>['Hot','Warm'].includes(r.stage));
+  const won=rows.filter(r=>r.stage==='Closed Won');
+  const lost=rows.filter(r=>r.stage==='Closed Lost');
+  const hot=rows.filter(r=>r.stage==='Hot');
+
+  const rawPipe=pipeline.reduce((s,r)=>s+(Number(r.deal_value)||0),0);
+  const weightedPipe=pipeline.reduce((s,r)=>s+(Number(r.deal_value)||0)*(Number(r.percent_weight)||0)/100,0);
+
+  const wonMonth=won.filter(r=>r.close_date&&String(r.close_date).slice(0,7)===month);
+  const wonQ=won.filter(r=>r.close_date&&qm.includes(String(r.close_date).slice(0,7)));
+  const wonYear=won.filter(r=>r.close_date&&String(r.close_date).slice(0,4)===year);
+
+  const totalDecided=won.length+lost.length;
+  const closeRate=totalDecided?((won.length/totalDecided)*100).toFixed(0):0;
+  const avgDeal=won.length?won.reduce((s,r)=>s+(Number(r.deal_value)||0),0)/won.length:0;
+  const val=arr=>arr.reduce((s,r)=>s+(Number(r.deal_value)||0),0);
+
+  const hotByOff=getOfferings(hot).map(o=>{const n=hot.filter(r=>r.offering===o).length;return n?`${n} ${o}`:null;}).filter(Boolean).join(' · ');
+
+  return `<div class="section" id="sec-sales">
+    <div class="section-header"><span class="section-eyebrow">Sales</span><div class="section-line"></div><span class="section-tag tag-sal">Sales</span></div>
+    <div class="kpi-grid g4">
+      <div class="kpi-card cs">
+        <div class="kpi-label">Hot Leads</div>
+        <div class="kpi-value">${hot.length}</div>
+        <div class="kpi-sub">${hotByOff||'none'}</div>
+        <div class="kpi-sub" style="margin-top:3px">${usd(val(hot))} combined value</div>
+      </div>
+      <div class="kpi-card cs">
+        <div class="kpi-label">Pipeline Value (Hot + Warm)</div>
+        <div class="kpi-value sm">${usd(weightedPipe)}</div>
+        <div class="kpi-sub">Weighted by probability</div>
+        <div class="kpi-sub">Total: ${usd(rawPipe)} · ${pipeline.length} deals</div>
+      </div>
+      <div class="kpi-card cs">
+        <div class="kpi-label">Lead-to-Close Rate (all time)</div>
+        <div class="kpi-value">${closeRate}%</div>
+        <div class="kpi-sub">${won.length} won · ${lost.length} lost</div>
+        ${badge(Number(closeRate)>=50?'Strong':Number(closeRate)>=30?'Watch':'Needs attention',Number(closeRate)>=50?'bg':Number(closeRate)>=30?'bw':'bd')}
+      </div>
+      <div class="kpi-card cs">
+        <div class="kpi-label">Avg Deal Size (closed won)</div>
+        <div class="kpi-value sm">${avgDeal?usd(avgDeal):'—'}</div>
+        <div class="kpi-sub">all closed won deals</div>
+      </div>
+    </div>
+    <div class="sub-title">Deals Closed</div>
+    <div class="kpi-grid g3">
+      <div class="kpi-card cs"><div class="kpi-label">This Month</div><div class="kpi-value">${wonMonth.length}</div><div class="kpi-sub">${usd(val(wonMonth))}</div></div>
+      <div class="kpi-card cs"><div class="kpi-label">This Quarter — ${quarterLabel()}</div><div class="kpi-value">${wonQ.length}</div><div class="kpi-sub">${usd(val(wonQ))}</div></div>
+      <div class="kpi-card cs"><div class="kpi-label">This Year — ${year}</div><div class="kpi-value">${wonYear.length}</div><div class="kpi-sub">${usd(val(wonYear))}</div></div>
+    </div>
+    <div class="combo-row">
+      <div class="chart-card"><div class="chart-title">Pipeline by stage — weighted value</div><div class="chart-wrap"><canvas id="ch-pipe"></canvas></div></div>
+      <div class="chart-card"><div class="chart-title">Closed won by offering</div><div class="chart-wrap"><canvas id="ch-offer"></canvas></div></div>
+    </div>
+  </div>`;
+}
+
+// ─────────────────────────────────────────────
+// CLIENTS
+// ─────────────────────────────────────────────
+function renderClients(rows) {
+  const today=todayStr(), month=monthStr(), qm=quarterMonths();
+  const active=rows.filter(isActive);
+  const churned=rows.filter(isChurned);
+  const upcoming=rows.filter(r=>r.end_date&&r.end_date!==''&&String(r.end_date)>today);
+  const notStarted=active.filter(r=>r.start_date&&new Date(r.start_date)>new Date(today));
+  const live=active.filter(r=>r.start_date&&new Date(r.start_date)<=new Date(today));
+
+  const churnQ=churned.filter(r=>qm.includes(String(r.end_date).slice(0,7)));
+  const newMo=live.filter(r=>String(r.start_date).slice(0,7)===month);
+  const churnMo=churned.filter(r=>r.end_date&&String(r.end_date).slice(0,7)===month);
+  const net=newMo.length-churnMo.length;
+  const totalEver=active.length+churned.length;
+  const churnRate=totalEver?((churned.length/totalEver)*100).toFixed(1):0;
+
+  const tenures=live.map(r=>tenureMonths(r.start_date)).filter(v=>v!==null&&v>0);
+  const avgTenure=tenures.length?Math.round(tenures.reduce((s,v)=>s+v,0)/tenures.length):null;
+
+  const liveMRR=live.reduce((s,c)=>s+(Number(c.mrr_value)||0),0);
+  const totalMRR=active.reduce((s,c)=>s+(Number(c.mrr_value)||0),0);
+  const offerings=getOfferings(live);
+  const offBreakdown=offerings.map(o=>{
+    const oc=live.filter(c=>c.offering===o);
+    const oMRR=oc.reduce((s,c)=>s+(Number(c.mrr_value)||0),0);
+    return `<div style="font-size:11px;color:var(--muted);margin-top:4px">${oc.length} · ${usd(oMRR)}/mo <span style="opacity:0.7">${o}</span></div>`;
+  }).join('');
+
+  return `<div class="section" id="sec-clients">
+    <div class="section-header"><span class="section-eyebrow">Clients</span><div class="section-line"></div><span class="section-tag tag-cli">Clients</span></div>
+    <div class="kpi-grid g4">
+      <div class="kpi-card cc">
+        <div class="kpi-label">Active Clients</div>
+        <div class="kpi-value">${live.length}</div>
+        ${offBreakdown}
+        ${notStarted.length>0?`<div class="info-tag">+${notStarted.length} signed, starting later</div>`:''}
+      </div>
+      <div class="kpi-card cc">
+        <div class="kpi-label">New This Month</div>
+        <div class="kpi-value">${newMo.length}</div>
+        <div class="kpi-sub">Net movement: ${net>=0?'+':''}${net}</div>
+        ${badge(net>=0?'Growing':'Net negative',net>=0?'bg':'bd')}
+      </div>
+      <div class="kpi-card cc">
+        <div class="kpi-label">Churned This Quarter</div>
+        <div class="kpi-value">${churnQ.length}</div>
+        <div class="kpi-sub">Churn rate: ${pct(churnRate)} all time</div>
+        ${upcoming.length>0?`<div class="kpi-sub">${upcoming.length} contract${upcoming.length!==1?'s':''} ending — future</div>`:''}
+        ${badge(Number(churnRate)<15?'Healthy':'Above target',Number(churnRate)<15?'bg':'bd')}
+      </div>
+      <div class="kpi-card cc">
+        <div class="kpi-label">Avg Tenure (live clients)</div>
+        <div class="kpi-value">${avgTenure!==null?avgTenure:'—'}<span style="font-size:16px;color:var(--muted)"> mo</span></div>
+        <div class="kpi-sub">Live MRR: ${usd(liveMRR)}</div>
+        ${totalMRR!==liveMRR?`<div class="kpi-sub">Contracted incl. future: ${usd(totalMRR)}</div>`:''}
+      </div>
+    </div>
+    <div class="combo-row">
+      <div class="chart-card"><div class="chart-title">Live clients by offering</div><div class="chart-wrap"><canvas id="ch-cli-mix"></canvas></div></div>
+      <div class="chart-card"><div class="chart-title">MRR by offering (live)</div><div class="chart-wrap"><canvas id="ch-cli-mrr"></canvas></div></div>
+    </div>
+  </div>`;
+}
+
+// ─────────────────────────────────────────────
+// 5HT
+// ─────────────────────────────────────────────
+function renderHT5(rows) {
+  if(!rows.length) return `<div class="section" id="sec-5ht"><div class="section-header"><span class="section-eyebrow">5HT Newsletter</span><div class="section-line"></div><span class="section-tag tag-5ht">5HT</span></div><p style="color:var(--muted)">No data yet.</p></div>`;
+  const latest=rows[rows.length-1], prev=rows[rows.length-2], first=rows[0];
+  const subs=Number(latest.subscribers)||0;
+  const prevSubs=prev?Number(prev.subscribers):subs;
+  const subDelta=subs-prevSubs;
+  const subPct=prevSubs?((subDelta/prevSubs)*100).toFixed(1):null;
+  const netNewThisWeek=(latest.net_new_subs!==null&&latest.net_new_subs!==''&&!isNaN(Number(latest.net_new_subs)))?Number(latest.net_new_subs):null;
+  const netNewRows=rows.filter(r=>r.net_new_subs!==null&&r.net_new_subs!==''&&!isNaN(Number(r.net_new_subs)));
+  const bestWeek=netNewRows.length?netNewRows.reduce((a,b)=>Number(a.net_new_subs)>Number(b.net_new_subs)?a:b):null;
+  const latestOpen=Number(latest.open_rate)||0, latestCTR=Number(latest.ctr)||0;
+  const avgOpen=(rows.reduce((s,r)=>s+(Number(r.open_rate)||0),0)/rows.length).toFixed(1);
+  const avgCTR=(rows.reduce((s,r)=>s+(Number(r.ctr)||0),0)/rows.length).toFixed(1);
+  const allOpen=rows.map(r=>Number(r.open_rate)||0);
+  const minOpen=Math.min(...allOpen).toFixed(1), maxOpen=Math.max(...allOpen).toFixed(1);
+
+  return `<div class="section" id="sec-5ht">
+    <div class="section-header"><span class="section-eyebrow">5HT Newsletter</span><div class="section-line"></div><span class="section-tag tag-5ht">5HT</span></div>
+    <div class="kpi-grid g4">
+      <div class="kpi-card cp">
+        <div class="kpi-label">Total Subscribers</div>
+        <div class="kpi-value">${num(subs)}</div>
+        <div class="kpi-sub ${subDelta>=0?'pos':'neg'}">WoW: ${subDelta>=0?'+':''}${num(subDelta)} (${subPct!==null?(subDelta>=0?'↑ ':'↓ ')+Math.abs(subPct)+'%':'—'})</div>
+        ${netNewThisWeek!==null?`<div class="kpi-sub pos">New this week: +${num(netNewThisWeek)}</div>`:''}
+        ${bestWeek?`<div class="kpi-sub">Best week: +${num(bestWeek.net_new_subs)} (${bestWeek.week})</div>`:''}
+      </div>
+      <div class="kpi-card cp">
+        <div class="kpi-label">Open Rate (latest)</div>
+        <div class="kpi-value">${pct(latestOpen)}</div>
+        <div class="kpi-sub">Avg ${pct(avgOpen)} · Range ${minOpen}%–${maxOpen}%</div>
+        ${badge(latestOpen>=50?'Strong ✦':latestOpen>=30?'Recovering':'Low',latestOpen>=50?'bg':latestOpen>=30?'bw':'bd')}
+      </div>
+      <div class="kpi-card cp">
+        <div class="kpi-label">CTR (latest)</div>
+        <div class="kpi-value">${pct(latestCTR)}</div>
+        <div class="kpi-sub">Avg ${pct(avgCTR)}</div>
+        ${badge(latestCTR>=3?'On target ✦':latestCTR>=1.5?'Watch':'Below target',latestCTR>=3?'bg':latestCTR>=1.5?'bw':'bd')}
+      </div>
+      <div class="kpi-card cp">
+        <div class="kpi-label">Net New Subs This Week</div>
+        <div class="kpi-value sm">${netNewThisWeek!==null?'+'+num(netNewThisWeek):'—'}</div>
+        <div class="kpi-sub">New signups minus unsubscribes</div>
+        ${netNewThisWeek!==null?badge(netNewThisWeek>=200?'Strong week':netNewThisWeek>=100?'Steady':'Slow week',netNewThisWeek>=200?'bg':netNewThisWeek>=100?'bw':'bd'):''}
+      </div>
+    </div>
+    <div class="combo-row">
+      <div class="chart-card"><div class="chart-title">Subscriber count over time</div><div class="chart-wrap"><canvas id="ch-subs"></canvas></div></div>
+      <div class="chart-card"><div class="chart-title">Open rate & CTR over time</div><div class="chart-wrap"><canvas id="ch-eng"></canvas></div></div>
+    </div>
+  </div>`;
+}
+
+// ─────────────────────────────────────────────
+// SPONSORS
+// ─────────────────────────────────────────────
+function renderSponsors(rows) {
+  const today=todayStr();
+  const activeRows=rows.filter(hasActivePosts);
+  const committed=activeRows.reduce((s,r)=>s+sponsorCommitted(r),0);
+  const earnedAll=rows.reduce((s,r)=>s+sponsorEarned(r),0);
+  const pipeline=rows.filter(r=>r.stage==='Pipeline');
+  const pipeVal=pipeline.reduce((s,r)=>s+sponsorTotal(r),0);
+  const futurePosts=[];
+  rows.forEach(r=>{for(let i=1;i<=5;i++){const d=r[`post_${i}_date`],tp=r[`post_${i}_type`];if(d&&tp&&String(d)>today)futurePosts.push({date:String(d),type:tp,sponsor:r.sponsor_name,stage:r.stage});}});
+  futurePosts.sort((a,b)=>a.date.localeCompare(b.date));
+  const next=futurePosts[0];
+
+  return `<div class="section" id="sec-sponsors">
+    <div class="section-header"><span class="section-eyebrow">5HT Sponsors</span><div class="section-line"></div><span class="section-tag tag-spo">Sponsors</span></div>
+    <div class="kpi-grid g4">
+      <div class="kpi-card csp"><div class="kpi-label">Earned to Date</div><div class="kpi-value sm">${usd(earnedAll)}</div><div class="kpi-sub">from published posts</div></div>
+      <div class="kpi-card csp"><div class="kpi-label">Committed Future Revenue</div><div class="kpi-value sm">${usd(committed)}</div><div class="kpi-sub">${activeRows.length} deal${activeRows.length!==1?'s':''} with future posts</div></div>
+      <div class="kpi-card csp"><div class="kpi-label">Pipeline Value</div><div class="kpi-value sm">${usd(pipeVal)}</div><div class="kpi-sub">${pipeline.length} prospect${pipeline.length!==1?'s':''}</div></div>
+      <div class="kpi-card csp">
+        <div class="kpi-label">Next Scheduled Post</div>
+        ${next?`<div class="kpi-value sm" style="font-size:16px">${next.date}</div><div class="kpi-sub">${next.sponsor} · ${next.type}</div>${badge(next.stage,'bn')}`:`<div class="kpi-value muted">—</div><div class="kpi-sub">None scheduled</div>`}
+      </div>
+    </div>
+    <div class="combo-row">
+      <div class="chart-card"><div class="chart-title">Revenue by stage</div><div class="chart-wrap"><canvas id="ch-spo-stage"></canvas></div></div>
+      <div class="chart-card"><div class="chart-title">Post type mix</div><div class="chart-wrap"><canvas id="ch-post-types"></canvas></div></div>
+    </div>
+  </div>`;
+}
+
+// ─────────────────────────────────────────────
+// PRODUCT
+// ─────────────────────────────────────────────
+function renderProduct(rows) {
+  const latest=rows[rows.length-1];
+  const total=Number(latest.interviews_completed)||0;
+  const goal=Number(latest.interview_goal)||30;
+  const prev=rows[rows.length-2];
+  const delta=prev?total-Number(prev.interviews_completed):0;
+  const p=goal?Math.min((total/goal)*100,100):0;
+  return `<div class="section" id="sec-product">
+    <div class="section-header"><span class="section-eyebrow">Product</span><div class="section-line"></div><span class="section-tag tag-pro">Product</span></div>
+    <div class="kpi-grid g2">
+      <div class="kpi-card cpr">
+        <div class="kpi-label">Fixie Dust Interviews</div>
+        <div class="kpi-value">${total}<span style="font-size:18px;color:var(--muted)"> / ${goal}</span></div>
+        ${delta>0?badge('↑ '+delta+' since last update','bg'):''}
+        ${progressBar(total,goal,total>=goal?'var(--accent)':'var(--lime)')}
+      </div>
+      <div class="chart-card"><div class="chart-title">Interview progress</div><div class="chart-wrap"><canvas id="ch-interviews"></canvas></div></div>
+    </div>
+  </div>`;
+}
+
+// ─────────────────────────────────────────────
+// CHARTS
+// ─────────────────────────────────────────────
+const GC='rgba(26,46,26,0.06)';
+const TS={color:'#6b8c6b',font:{family:'DM Sans',size:10}};
+const LS={labels:{color:'#4a7c4a',font:{family:'DM Sans',size:10},boxWidth:8,padding:14}};
+const TT={backgroundColor:'#1a2e1a',titleColor:'#fff',bodyColor:'#c8dfc0',borderColor:'#2d4a2d',borderWidth:1};
+
+function lineOpts(fmt) {
+  return {responsive:true,maintainAspectRatio:false,animation:{duration:700},
+    plugins:{legend:LS,tooltip:{...TT,callbacks:{label:ctx=>' '+(fmt?fmt(ctx.raw):ctx.raw)}}},
+    scales:{x:{grid:{color:GC},ticks:TS,border:{color:'#d6e4cf'}},y:{grid:{color:GC},ticks:{...TS,callback:fmt||(v=>v)},border:{color:'#d6e4cf'}}}
+  };
+}
+function donutOpts(fmt) {
+  return {responsive:true,maintainAspectRatio:false,cutout:'62%',
+    plugins:{legend:LS,tooltip:{...TT,callbacks:{label:ctx=>' '+(fmt?fmt(ctx.raw):ctx.raw)}}}
+  };
+}
+
+function drawCharts(rev,sales,clients,ht5,sponsors,product) {
+  const qm=quarterMonths();
+
+  // Revenue: stacked bar content + strategy, line for goal
+  new Chart($('ch-mrr'),{type:'bar',data:{
+    labels:rev.map(r=>r.month),
+    datasets:[
+      {label:'Content MRR',   data:rev.map(r=>Number(r.mrr)||0),          backgroundColor:'rgba(61,107,53,0.7)',  borderColor:'#3d6b35',borderWidth:1,borderRadius:4,stack:'rev'},
+      {label:'Strategy',      data:rev.map(r=>Number(r.mrr_strategy)||0), backgroundColor:'rgba(158,196,74,0.7)', borderColor:'#9ec44a',borderWidth:1,borderRadius:4,stack:'rev'},
+    ]},options:{...lineOpts(usd),plugins:{...lineOpts(usd).plugins},scales:{...lineOpts(usd).scales}}
+  });
+
+  // Revenue vs goal line
+  new Chart($('ch-goal'),{type:'bar',data:{
+    labels:rev.map(r=>r.month),
+    datasets:[
+      {label:'Total Revenue',data:rev.map(r=>(Number(r.mrr)||0)+(Number(r.mrr_strategy)||0)),backgroundColor:'rgba(61,107,53,0.6)',borderColor:'#3d6b35',borderWidth:1,borderRadius:4},
+      {label:'Goal',         data:rev.map(r=>Number(r.monthly_goal)||0),backgroundColor:'rgba(158,196,74,0.15)',borderColor:'#9ec44a',borderWidth:1,borderRadius:4},
+    ]},options:lineOpts(usd)
+  });
+
+  // Pipeline
+  const sm={};
+  sales.filter(r=>['Hot','Warm'].includes(r.stage)).forEach(r=>{const w=(Number(r.deal_value)||0)*(Number(r.percent_weight)||0)/100;sm[r.stage]=(sm[r.stage]||0)+w;});
+  new Chart($('ch-pipe'),{type:'doughnut',data:{labels:Object.keys(sm),datasets:[{data:Object.values(sm),backgroundColor:['#3d6b35','#7aad6a'],borderWidth:0,hoverOffset:6}]},options:donutOpts(usd)});
+
+  const won=sales.filter(r=>r.stage==='Closed Won');
+  const sOff=getOfferings(sales);
+  new Chart($('ch-offer'),{type:'doughnut',data:{labels:sOff,datasets:[{data:sOff.map(o=>won.filter(r=>r.offering===o).reduce((s,r)=>s+(Number(r.deal_value)||0),0)),backgroundColor:MIXED,borderWidth:0,hoverOffset:6}]},options:donutOpts(usd)});
+
+  const live=clients.filter(r=>isActive(r)&&r.start_date&&new Date(r.start_date)<=new Date(todayStr()));
+  const cOff=getOfferings(live);
+  new Chart($('ch-cli-mix'),{type:'doughnut',data:{labels:cOff,datasets:[{data:cOff.map(o=>live.filter(c=>c.offering===o).length),backgroundColor:MIXED,borderWidth:0,hoverOffset:6}]},options:donutOpts(v=>v+' clients')});
+  new Chart($('ch-cli-mrr'),{type:'bar',data:{labels:cOff,datasets:[{label:'MRR',data:cOff.map(o=>live.filter(c=>c.offering===o).reduce((s,c)=>s+(Number(c.mrr_value)||0),0)),backgroundColor:MIXED.map(c=>c+'cc'),borderColor:MIXED,borderWidth:1,borderRadius:6}]},options:lineOpts(usd)});
+
+  if(ht5.length){
+    new Chart($('ch-subs'),{type:'line',data:{labels:ht5.map(r=>r.week),datasets:[{label:'Subscribers',data:ht5.map(r=>Number(r.subscribers)),borderColor:'#6a2a9a',backgroundColor:'rgba(106,42,154,0.06)',tension:0.3,pointRadius:3,pointBackgroundColor:'#6a2a9a'}]},options:lineOpts(num)});
+    new Chart($('ch-eng'),{type:'line',data:{labels:ht5.map(r=>r.week),datasets:[
+      {label:'Open Rate %',data:ht5.map(r=>Number(r.open_rate)),borderColor:'#6a2a9a',backgroundColor:'transparent',tension:0.3,pointRadius:3,yAxisID:'y'},
+      {label:'CTR %',      data:ht5.map(r=>Number(r.ctr)),      borderColor:'#3d6b35',backgroundColor:'transparent',tension:0.3,pointRadius:3,yAxisID:'y1'},
+    ]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:700},
+      plugins:{legend:LS,tooltip:{...TT,callbacks:{label:ctx=>' '+ctx.raw+'%'}}},
+      scales:{x:{grid:{color:GC},ticks:TS,border:{color:'#d6e4cf'}},
+        y:{grid:{color:GC},ticks:{...TS,callback:v=>v+'%'},border:{color:'#d6e4cf'},title:{display:true,text:'Open Rate',color:'#6a2a9a',font:{size:9}}},
+        y1:{grid:{display:false},ticks:{...TS,callback:v=>v+'%'},border:{color:'#d6e4cf'},position:'right',title:{display:true,text:'CTR',color:'#3d6b35',font:{size:9}}},
+      }
+    }});
+  }
+
+  const earned=sponsors.reduce((s,r)=>s+sponsorEarned(r),0);
+  const committed=sponsors.filter(hasActivePosts).reduce((s,r)=>s+sponsorCommitted(r),0);
+  const pipe=sponsors.filter(r=>r.stage==='Pipeline').reduce((s,r)=>s+sponsorTotal(r),0);
+  new Chart($('ch-spo-stage'),{type:'doughnut',data:{labels:['Earned','Committed','Pipeline'],datasets:[{data:[earned,committed,pipe],backgroundColor:['#3d6b35','#7aad6a','#c8dfc0'],borderWidth:0,hoverOffset:6}]},options:donutOpts(usd)});
+
+  let t1=0,t2=0;
+  sponsors.forEach(r=>{for(let i=1;i<=5;i++){const t=String(r[`post_${i}_type`]||'').trim();if(t==='Tier 1'||t==='Shoutout')t1++;if(t==='Tier 2'||t==='Deep Dive')t2++;}});
+  new Chart($('ch-post-types'),{type:'doughnut',data:{labels:['Tier 1 / Shoutout ($1k)','Tier 2 / Deep Dive ($2k)'],datasets:[{data:[t1,t2],backgroundColor:['#7aad6a','#3d6b35'],borderWidth:0,hoverOffset:6}]},options:donutOpts(v=>v+' posts')});
+
+  new Chart($('ch-interviews'),{type:'line',data:{labels:product.map(r=>r.date),datasets:[
+    {label:'Completed',data:product.map(r=>Number(r.interviews_completed)),borderColor:'#3d6b35',backgroundColor:'rgba(61,107,53,0.08)',tension:0.3,pointRadius:5,pointBackgroundColor:'#3d6b35',fill:true},
+    {label:'Goal',data:product.map(r=>Number(r.interview_goal)||30),borderColor:'rgba(107,140,107,0.4)',borderDash:[4,4],pointRadius:0,fill:false}
+  ]},options:lineOpts()});
+}
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+async function init() {
+  const [rev,sal,cli,ht5,spo,pro]=await Promise.all([
+    fetchCSV(URLS.revenue,  MOCK.revenue),
+    fetchCSV(URLS.sales,    MOCK.sales),
+    fetchCSV(URLS.clients,  MOCK.clients),
+    fetchCSV(URLS.ht5,      MOCK.ht5),
+    fetchCSV(URLS.sponsors, MOCK.sponsors),
+    fetchCSV(URLS.product,  MOCK.product),
+  ]);
+
+  $('app').innerHTML=
+    renderRevenue(rev.data,cli.data)+
+    renderSales(sal.data)+
+    renderClients(cli.data)+
+    renderHT5(ht5.data)+
+    renderSponsors(spo.data)+
+    renderProduct(pro.data);
+
+  drawCharts(rev.data,sal.data,cli.data,ht5.data,spo.data,pro.data);
+  $('ts').textContent='Updated '+new Date().toLocaleString();
+}
+
+init();
+</script>
+</body>
+</html>
